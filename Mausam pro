@@ -1,0 +1,332 @@
+```html
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BharatMausam Pro | भारत मौसम प्रो</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans Devanagari -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Leaflet.js CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .hero-gradient {
+      background: linear-gradient(135deg, #0f172a 0%, #0c4a6e 55%, #0369a1 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #radarMap {
+      height: 440px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 10;
+    }
+    @media (max-width: 640px) {
+      #radarMap { height: 340px; }
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    .range-btn.active {
+      background-color: #0369a1;
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Sticky Top Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <!-- Brand -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl hero-gradient flex items-center justify-center text-white shadow-sm">
+              <i data-lucide="cloud-sun-rain" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-none">
+                BharatMausam <span class="text-sky-700">Pro</span>
+              </h1>
+              <p class="text-[11px] text-slate-500 font-medium mt-0.5">भारत मौसम प्रो • 4 लाइव मॉडल (सीधा मॉडल कोहरा व विज़िबिलिटी)</p>
+            </div>
+          </div>
+          <button id="btnRefreshMobile" type="button" title="ताज़ा करें" class="sm:hidden p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 active:scale-95">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Search & Actions -->
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="citySearchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="शहर या गाँव खोजें (हिंदी/English)..."
+              class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition"
+            />
+            <div id="searchResults" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-xl border border-slate-200 shadow-xl max-h-64 overflow-y-auto z-50"></div>
+          </div>
+
+          <button id="btnGps" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs sm:text-sm font-semibold whitespace-nowrap transition active:scale-95">
+            <i data-lucide="crosshair" class="w-4 h-4"></i>
+            <span class="hidden md:inline">GPS लोकेशन</span>
+            <span class="md:hidden">GPS</span>
+          </button>
+
+          <button id="btnRefresh" type="button" title="डेटा ताज़ा करें" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition active:scale-95">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>रिफ्रेश</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 6 Navigation Tabs -->
+      <nav class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2.5 pb-1" aria-label="मुख्य टैब">
+        <button type="button" data-tab="summary" class="tab-btn active px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> सारांश
+        </button>
+        <button type="button" data-tab="nowcast" class="tab-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="timer" class="w-3.5 h-3.5"></i> अगले 2 घंटे
+        </button>
+        <button type="button" data-tab="hourly" class="tab-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="clock" class="w-3.5 h-3.5"></i> 48 घंटे
+        </button>
+        <button type="button" data-tab="charts" class="tab-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> तुलना ग्राफ
+        </button>
+        <button type="button" data-tab="daily" class="tab-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> 15 दिन
+        </button>
+        <button type="button" data-tab="radar" class="tab-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-700 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+          <i data-lucide="radar" class="w-3.5 h-3.5"></i> रडार व सैटेलाइट
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <div id="statusBanner" class="hidden rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3"></div>
+
+    <div id="loadingBar" class="hidden rounded-xl bg-sky-50 border border-sky-200 px-4 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-sky-900">
+      <div class="w-4 h-4 rounded-full border-2 border-sky-600 border-t-transparent animate-spin"></div>
+      <span id="loadingText">4 लाइव मॉडलों से सीधा मौसम और भारतीय AQI डेटा लोड हो रहा है...</span>
+    </div>
+
+    <!-- =========================================================
+         TAB 1: सारांश (Summary)
+    ========================================================== -->
+    <section id="tab-summary" class="tab-section space-y-4">
+      <!-- Hero Current Weather Card -->
+      <div class="hero-gradient text-white rounded-2xl p-5 sm:p-7 shadow-lg relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-sky-400/15 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-sky-100 mb-3">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-sky-300"></i>
+              <span id="locationTitle">सिंगरौली, मध्य प्रदेश</span>
+            </div>
+            <div class="flex items-end gap-4">
+              <div id="heroTemp" class="text-5xl sm:text-6xl font-extrabold tracking-tight leading-none">--°</div>
+              <div class="pb-1">
+                <div id="heroIcon" class="text-3xl leading-none mb-1">🌤️</div>
+                <div id="heroCondition" class="text-sm sm:text-base font-bold text-sky-100">लोड हो रहा है...</div>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-sky-100/90 mt-2">
+              महसूस: <strong id="heroFeels">--°C</strong> • अधिकतम/न्यूनतम: <strong id="heroHighLow">--° / --°</strong> • अपडेट: <strong id="lastUpdated">--</strong>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 w-full lg:w-auto">
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="wind" class="w-3.5 h-3.5"></i> हवा व झोंके</div>
+              <div id="heroWind" class="text-sm sm:text-base font-extrabold mt-0.5">-- km/h</div>
+              <div id="heroGust" class="text-[11px] text-sky-200">झोंके: -- km/h</div>
+            </div>
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="droplets" class="w-3.5 h-3.5"></i> नमी / बारिश</div>
+              <div id="heroHumidity" class="text-sm sm:text-base font-extrabold mt-0.5">--%</div>
+              <div id="heroRain" class="text-[11px] text-sky-200">बारिश: -- mm</div>
+            </div>
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="eye" class="w-3.5 h-3.5"></i> दृश्यता (मॉडल)</div>
+              <div id="heroVisibility" class="text-sm sm:text-base font-extrabold mt-0.5">--</div>
+              <div id="heroFogStatus" class="text-[11px] text-sky-200">मॉडल कोहरा: --/4</div>
+            </div>
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="zap" class="w-3.5 h-3.5"></i> तूफान (CAPE/WMO)</div>
+              <div id="heroStorm" class="text-sm sm:text-base font-extrabold mt-0.5">--</div>
+              <div id="heroCape" class="text-[11px] text-sky-200">CAPE: -- J/kg</div>
+            </div>
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="umbrella" class="w-3.5 h-3.5"></i> बारिश सहमति</div>
+              <div id="heroRainConf" class="text-sm sm:text-base font-extrabold mt-0.5">--/4</div>
+              <div id="heroRainProb" class="text-[11px] text-sky-200">वर्तमान मॉडल</div>
+            </div>
+            <div class="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-3">
+              <div class="text-[11px] text-sky-200 font-medium flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> सक्रिय मॉडल</div>
+              <div id="heroActiveModels" class="text-sm sm:text-base font-extrabold mt-0.5">--/4</div>
+              <div class="text-[11px] text-sky-200">Open-Meteo लाइव</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CPCB AQI Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="wind" class="w-4 h-4 text-sky-700"></i>
+              लाइव भारतीय CPCB वायु गुणवत्ता (AQI)
+            </h2>
+            <p class="text-[11px] text-slate-500">राष्ट्रीय AQI मानक (PM2.5 व PM10 सब-इंडेक्स)</p>
+          </div>
+          <span id="aqiBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">--</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-baseline gap-3">
+            <span id="aqiValue" class="text-4xl font-extrabold text-slate-900">--</span>
+            <span id="aqiAdvice" class="text-xs text-slate-600 font-medium">डेटा लोड हो रहा है...</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs w-full sm:w-auto">
+            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+              <div class="text-slate-500 font-medium">PM2.5</div>
+              <div id="aqiPm25" class="text-sm font-extrabold text-slate-900 mt-0.5">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+              <div class="text-slate-500 font-medium">PM10</div>
+              <div id="aqiPm10" class="text-sm font-extrabold text-slate-900 mt-0.5">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+              <div class="text-slate-500 font-medium">ओज़ोन (O₃)</div>
+              <div id="aqiO3" class="text-sm font-extrabold text-slate-900 mt-0.5">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+              <div class="text-slate-500 font-medium">NO₂</div>
+              <div id="aqiNo2" class="text-sm font-extrabold text-slate-900 mt-0.5">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Live Models Grid (Raw Visibility & WMO Code) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">4 लाइव मॉडल — सीधा डेटा (बिना किसी कस्टम कोहरा फ़ॉर्मूले के)</h2>
+            <p class="text-[11px] text-slate-500">हर मॉडल की असली वर्तमान <code class="bg-slate-100 px-1 rounded">visibility</code> (m/km) और WMO <code class="bg-slate-100 px-1 rounded">weather_code</code> (45/48 कोहरा)</p>
+          </div>
+          <span id="fogSummaryBanner" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+            कोहरा रिपोर्ट: --/4 मॉडल
+          </span>
+        </div>
+        <div id="modelGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="col-span-full text-center py-8 text-slate-400 text-sm">मॉडल डेटा लोड हो रहा है...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: अगले 2 घंटे (15-Min Nowcast)
+    ========================================================== -->
+    <section id="tab-nowcast" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">अगले 2 घंटे (15-मिनट Nowcast)</h2>
+            <p class="text-xs text-slate-500">हर 15 मिनट का तापमान, बारिश (mm), हवा, WMO कोड और सीधी दृश्यता (IST समय)</p>
+          </div>
+          <span id="nowcastSummary" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">लोड हो रहा है...</span>
+        </div>
+        <div id="nowcastGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="col-span-full text-center py-8 text-slate-400 text-sm">अगले 2 घंटे का डेटा लोड हो रहा है...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: 48 घंटे (Hour-by-Hour)
+    ========================================================== -->
+    <section id="tab-hourly" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">48 घंटे का एक-एक घंटे का पूर्वानुमान</h2>
+            <p class="text-xs text-slate-500">WMO 45/48 कोहरा या दृश्यता &lt; 1 km वाले घंटे हल्के हाईलाइट दिखेंगे</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">
+            सीधा मॉडल आउटपुट (कोई % अनुमान नहीं)
+          </span>
+        </div>
+        <div class="overflow-x-auto -mx-4 sm:mx-0">
+          <table class="min-w-[980px] w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-y border-slate-200">
+                <th class="py-2.5 px-3 text-left font-bold">समय (IST)</th>
+                <th class="py-2.5 px-2 text-center font-bold">मौसम / WMO</th>
+                <th class="py-2.5 px-2 text-center font-bold">तापमान</th>
+                <th class="py-2.5 px-2 text-center font-bold">बारिश</th>
+                <th class="py-2.5 px-2 text-center font-bold">हवा / झोंके</th>
+                <th class="py-2.5 px-2 text-center font-bold text-blue-700">GFS दृश्यता</th>
+                <th class="py-2.5 px-2 text-center font-bold text-emerald-700">ECMWF दृश्यता</th>
+                <th class="py-2.5 px-2 text-center font-bold text-amber-700">ICON दृश्यता</th>
+                <th class="py-2.5 px-2 text-center font-bold text-violet-700">ECMWF AI दृश्यता</th>
+              </tr>
+            </thead>
+            <tbody id="hourlyTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="9" class="text-center py-8 text-slate-400">48 घंटे का डेटा लोड हो रहा है...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: तुलना ग्राफ (4 Separate Chart.js Graphs)
+    ========================================================== -->
+    <section id="tab-charts" class="tab-section hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">4-मॉडल तुलनात्मक ग्राफ (GFS, ECMWF, ECMWF AI, ICON)</h2>
+            <p class="text-xs text-slate-500">बारिश, हवा की गति, हवा के झोंके और आंधी/तूफान (CAPE / Storm Code)</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button type="button" data-range="48h" class="range-btn active px-3.5 py-1.5 rounded-lg text-xs font-bold border border-transparent text-slate-700 transition">48 घंटे</button>
+            <button type="button" data-range="15d" class="range-btn px-3.5 py-1.5 rounded-lg text-xs font-bold border border-transparent text-slate-700 transition">15 दिन</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-slate-200 b
